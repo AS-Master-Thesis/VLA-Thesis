@@ -1,0 +1,245 @@
+\documentclass[fontsize=11pt, twocolumn]{scrartcl}	 % A4 paper and 11pt font size
+\usepackage[svgnames]{xcolor} % Using colors
+% \usepackage{background} % To include background images
+\usepackage{fancyhdr} % Needed to define custom headers/footers
+\usepackage[english]{babel} % English language/hyphenation
+\usepackage[a4paper, includehead, headheight=0.6cm, inner=2cm ,outer=2cm, top=2.5 cm, bottom=3cm]{geometry}  % Changing size of document
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{lipsum}
+\usepackage{enumitem}
+\usepackage[style=numeric, maxbibnames=3, minbibnames=1, backend=biber]{biblatex}
+\addbibresource{references.bib}
+%\usepackage[square, numbers, comma, sort&compress]{natbib} % Use the natbib reference package - read up on this to edit the reference style; if you want text (e.g. Smith et al., 2012) for the in-text references (instead of numbers), remove 'numbers' 
+% \bibliographystyle{plain}
+
+%%%%%% Setting up the stye
+
+\setlength\parindent{0pt} % Gets rid of all indentation
+
+% \pagestyle{fancy} % Enables the custom headers/footers
+
+\fancyhead{} % clear all header fields
+\lhead{\includegraphics[width=4.5cm]{logo.png}}
+\rhead{
+    {
+        \fontfamily{phv}\selectfont
+        {\fontsize{8}{40}\selectfont TECHNISCHE UNIVERSIT\"AT WIEN}\\
+        \vspace{2pt}
+        \textbf{\fontsize{10}{40}\selectfont Autonomous Systems}\\
+        {\fontsize{8}{40}\selectfont UNIV.-PROF. DR.-ING. DONGHEUI LEE} \\
+    }
+}
+% \fancyhead[L]{\includegraphics[width=45mm]{logo.png}}
+
+
+\title{\vspace{0.0cm}  \color{DarkBlue} Exposé} 
+\subtitle{Decoupled VLA Policies for Humanoid Locomanipulation on the Unitree G1 % Title of the proposal
+\vspace{-2cm} }
+\date{} % No date
+
+\renewcommand{\headrulewidth}{0.0pt} % No header rule
+\renewcommand{\footrulewidth}{0.4pt} % Thin footer rule
+\KOMAoptions{bibliography=leveldown}
+
+%%%%%% Starting the document
+
+\begin{document}
+
+\maketitle % Print the title
+\thispagestyle{fancy} % Enabling the custom headers/footers for the first page 
+
+% In the following lines, add the relevant information
+\textbf{Project Type: MA}  
+
+\textbf{Student Name: Pappalardo Daniel}  
+
+\textbf{Student ID: 12440630} 
+
+\textbf{Date of Submission: \today}
+
+\textbf{Supervisor Name: Lee Dongheui} 
+
+\subsection*{Introduction and Problem Definition}
+
+Large Language Models (LLMs) have reshaped the current AI landscape, and rapid advancements in Vision-Language Models (VLMs) have extended these capabilities beyond text, enabling systems to perceive and reason over multimodal inputs. The field of robotics, however, has historically relied on a rigid separation between classical high-level task and motion planning (such as finite-state machines or behavior trees) and low-level analytical controllers to guide physical actions. While the past decade’s surge in compute enabled robust Reinforcement Learning (RL) policies capable of driving complex low-level actuators, high-level semantic reasoning and generalization across unstructured environments remained a major bottleneck. Pioneering work from Google showed that transformer policies can be scaled on large robot datasets \cite{DBLP:journals/corr/abs-2212-06817} and that the internet-scale knowledge of pretrained VLMs can be transferred to physical control \cite{DBLP:conf/corl/ZitkovichYXXXXW23}. Today, Vision-Language-Action (VLA) models allow robots to map visual observations and natural-language instructions directly to motor actions across diverse tasks. Yet, extending these semantic policies from tabletop manipulation to dynamic, full-body platforms remains an open challenge \cite{DBLP:journals/corr/abs-2503-14734}.
+
+End-to-end whole-body VLA policies face three practical bottlenecks in lab settings:
+
+\begin{enumerate}
+    \item \textbf{High-dimensional control}: Generating values for all lower-body joints alongside upper-body manipulation as well as posture shifts increases the complexity of the action space significantly. This often leads to issues with guaranteeing balance and dynamic stability during task execution \cite{DBLP:journals/corr/abs-2503-14734}.
+
+    \item \textbf{Data scarcity for full locomanipulation}: Collecting teleoperated demonstrations that span both navigation, crouching and fine manipulation across varied spatial layouts is costly, slow and labor-intensive, whereas tabletop manipulation data is (comparatively) much easier to gather in volume.
+    
+    \item \textbf{Training and sim-to-real cost}: Fine-tuning large VLA backbones can be costly and requires careful data engineering. Even after validation in simulation, sim-to-real gaps may persist due to latency mismatches, camera motion and unmodeled physical interactions.
+\end{enumerate}
+
+{\color{blue}This thesis investigates these shortcomings by combining an existing lower-body controller with an open-source VLA model in a decoupled architecture, built on the LeRobot ecosystem. The core focus lies on data engineering: ablation studies on how different data compositions and augmentation strategies affect the fine-tuning process. In addition, the setup also serves as a practical test of the lower-body controller when driven by a learned high-level policy.}
+
+\subsection*{Current State of the Art}
+
+VLA models extend pretrained VLMs with a dedicated action head so that a robot can map camera observations and natural language instructions directly into physical control commands. While early VLAs discretized actions into text-like tokens, most modern architectures rely on continuous action heads, using diffusion or flow-matching, to generate smooth, high-frequency action chunks suited for dexterous and whole-body motion. Because these models must run in real-time control loops, they are kept substantially smaller than frontier VLMs and usually range from roughly 2\,B to 7\,B parameters.
+
+A lot of research effort has recently been dedicated to developing a generalist robotics model, which is able to fully generalize across unseen tasks and environments and execute commands based on user input. Large research institutions and renowned universities laid the groundwork for this paradigm (most notably Google DeepMind with RT-1 and RT-2), which demonstrated that web-scale vision-language pretraining could transfer semantic reasoning directly into robotic control \cite{DBLP:journals/corr/abs-2212-06817, DBLP:conf/corl/ZitkovichYXXXXW23}. Resourceful companies have since built on these outcomes and released improved models at an unprecedented pace. Physical Intelligence's $\pi$ series is a prominent example of this, starting with $\pi_0$, which paired a 3\,B VLM backbone with a flow-matching action expert for dexterous manipulation. Its more recent evolutions included $\pi_{0.5}$ for broader open-world generalization, $\pi^{*}_{0.6}$ incorporating reinforcement learning from autonomous experience, and $\pi_{0.7}$ targeting steerable, compositional task execution. Similarly, NVIDIA's GR00T family has advanced from N1 through N1.7 toward the upcoming zero-shot N2, while Unitree has moved from UnifoLM-VLA to UnifoLM-WLA-1.0 a single 6\,B model that unifies perception, an interaction world model and an action decoder for tabletop and whole-body manipulation on the G1 \cite{DBLP:journals/corr/abs-2410-24164, DBLP:journals/corr/abs-2504-16054, DBLP:journals/corr/abs-2511-14759, DBLP:journals/corr/abs-2604-15483, DBLP:journals/corr/abs-2503-14734, unifolm-vla-0}.
+
+Despite this rapid progress, most existing VLA models still focus on fixed-base tabletop manipulation (such as single- or dual-arm Franka setups), where balance is not an issue and training data is plentiful. Transferring such policies to humanoids introduces a significant increase in complexity, due to the scarce amount of teleoperation data available to learn the coordination of dual-arm manipulation and locomotion, while accounting for the differing frequencies between the slower high-level VLA reasoning (roughly 10--30\,Hz) and fast low-level motor control (200--1000\,Hz) needed to prevent falls. To bridge this gap, current humanoid VLA deployments typically follow one of three control-interface paradigms:
+
+\begin{enumerate}
+    \item \textbf{Direct Whole-Body Action Prediction:} Models such as Unitree's \texttt{UnifoLM-WLA-1.0}---or whole-body configurations of \texttt{Isaac-GR00T}---predict joint-level targets across upper and lower limbs directly from the foundation model, requiring the VLA itself to implicitly learn balance and gait transitions \cite{unifolm-vla-0, unifolm-wla-1.0}.
+    
+    \item \textbf{Hierarchical Decoupling (VLA + RL WBC):} Architectures such as Figure AI's \texttt{Helix} and decoupled \texttt{Isaac-GR00T} pipelines delegate high-frequency balance and locomotion to a dedicated Reinforcement Learning (RL) or Model Predictive Control (MPC) Whole-Body Controller (WBC), while the VLA operates at a lower frequency to output upper-body manipulation commands and high-level base velocity or posture targets \cite{helix}.
+    
+    \item \textbf{Unified Whole-Body Motion Latents:} Recent work lets the policy predict compact whole-body motion tokens that a universal motion tracker, such as \texttt{SONIC} by NVIDIA, executes, covering locomotion, torso and hand motion in a single action space \cite{luo2025sonic}.
+\end{enumerate}
+
+The decoupled formulation substantially reduces the action dimensionality the VLA must learn while preserving dynamic stability during physical execution, and is the one followed in this thesis.
+
+In practice, adapting generalist VLAs to custom robot hardware has largely standardized around Hugging Face's \texttt{LeRobot} ecosystem, which introduces the platform's open-source hub philosophy from NLP and computer vision into physical AI. \texttt{LeRobot} unifies teleoperation, simulation, standardized datasets (Parquet and MP4), and policies like ACT, Diffusion Policy, $\pi_0$, $\pi_{0.5}$, SmolVLA and, more recently, GR00T N1.7 in one PyTorch framework. Its typical workflow allows researchers to record demonstrations on real hardware, push datasets directly to the Hugging Face Hub, fine-tune pretrained VLA checkpoints with minimal boilerplate code, and deploy closed-loop inference \cite{DBLP:conf/iclr/CadeneACAZKCRPP26}.
+
+{\color{blue}The data scarcity problem has been addressed from several angles: co-training static and mobile demonstrations (Mobile ALOHA) \cite{fu2024mobile}, automatic demonstration generation for humanoid loco-manipulation (HumanoidMimicGen) \cite{DBLP:journals/corr/abs-2605-27724}, and large-scale human video pretraining. These works motivate the data-engineering focus of this thesis, which studies such strategies systematically under a fixed teleoperation budget on a hierarchical G1 pipeline.}
+
+Finally, evaluating humanoid VLAs remains an open challenge. Benchmarks like LIBERO and CALVIN test language-conditioned manipulation on fixed-base tabletop arms, but miss whole-body balance and loco-manipulation. Simulated G1 loco-manipulation benchmarks have appeared, e.g. SIMPLE and NVIDIA's G1-Factory, but they remain simulation-only, and real-world evaluation is still ad hoc \cite{DBLP:journals/corr/abs-2606-08278, g1factory2026}. Evaluating a hierarchical humanoid VLA therefore requires custom physical trials measuring task completion, balance, recovery, and latency, ideally anchored to a public simulated benchmark.
+
+\subsection*{Aim of the Research and Research Questions}
+
+{\color{blue}The concrete aim of the research in the scope of this master thesis is to investigate data-efficient fine-tuning of VLA policies on the Unitree G1 humanoid, using hierarchical action decomposition with the lab's lower-body controller. Particular focus will be laid on data engineering, model learning and evaluation while minimizing teleoperation effort. This enables a workflow where language instructions lead to multi-step locomanipulation, and simultaneously evaluates the controller as an interface for learned high-level policies.
+
+The thesis will address the following three research questions:
+
+\begin{enumerate}
+    \item \textbf{RQ1- Data-Efficient Co-Training}:
+    How much can stationary manipulation demonstrations and data-engineering strategies (e.g., co-training ratios, trajectory segmentation, perturbation augmentation) reduce the number of mobile locomanipulation demonstrations needed to reach a given task success rate, compared to training solely on mobile teleoperation?
+    
+    \item \textbf{RQ2 - Hierarchical Decomposition vs. Whole-Body Control}:
+    How does a hierarchical, upper-body VLA policy plus lower-body controller pipeline compare against an end-to-end whole-body VLA baseline in terms of task success rate, multi-stage instruction following, and fall rate in simulation, and (possibly) on physical hardware?
+    
+    \item \textbf{RQ3 - (Optional) Backbone Comparison}:
+    How do different VLA backbones (e.g., GR00T N1.7 vs. $\pi_{0.5}$ within LeRobot) compare under the proposed architecture in terms of task success rate, stability and training efficiency?
+\end{enumerate}}
+
+\subsection*{Methodology and Planned Procedure}
+
+The methodology applied will follow a similar structure as the one outlined in the NVIDIA guideline for \textit{End-to-End Physical AI With the Unitree G1} \cite{e2e-physical-ai-tut}. Besides benchmarking and cross-architectural comparison, the main contribution is a systematic study of data-engineering strategies for fine-tuning VLA models, measured in terms of teleoperation effort and compute resources.
+
+\textbf{System Architecture and Problem Formulation:} Humanoid locomanipulation is formulated as a hierarchical control problem operating across two distinct time scales. At a low frequency ($f_{\text{VLA}} \in [10, 30]\,\text{Hz}$), a fine-tuned VLA policy $\pi_{\theta}$ maps multimodal observations and a natural-language task instruction $l$ to an action chunk $\mathbf{A}_t = \{\mathbf{a}_t, \mathbf{a}_{t+1}, \dots, \mathbf{a}_{t+H-1}\}$ of horizon $H$:
+
+$$\pi_{\theta}(\mathbf{A}_t \mid \mathbf{O}_t, l)$$
+
+The observation space $\mathbf{O}_t = \{\mathbf{I}_t^{\text{head}}, \mathbf{I}_t^{\text{wrist}}, \mathbf{q}_t^{\text{upper}}, \dot{\mathbf{q}}_t^{\text{upper}}\}$ comprises egocentric head RGB frames, wrist-mounted camera views, and upper-body proprioceptive joint positions and velocities. Each predicted high-level action vector $\mathbf{a}_t \in \mathcal{A}$ decouples upper-body manipulation from whole-body locomotion:
+
+$$\mathbf{a}_t = \left[ \mathbf{a}_t^{\text{arm}}, \, g_t^{\text{left}}, \, g_t^{\text{right}}, \, v_x, \, v_y, \, \omega_z, \, \theta_{\text{waist}}, \, h_{\text{base}} \right]$$
+
+where $\mathbf{a}_t^{\text{arm}}$ denotes bimanual target joint positions, $g_t^{\text{left/right}} \in [0, 1]$ represent gripper/hand closure states, $(v_x, v_y, \omega_z)$ specify planar linear and angular base velocity commands, and $(\theta_{\text{waist}}, h_{\text{base}})$ control torso pitch/yaw and pelvis height for crouching. % TODO: confirm exact LBC command interface
+
+At a high frequency, the pre-trained RL controller provided by the Autonomous Systems Lab treats the locomotion and posture components of $\mathbf{a}_t$ as reference commands. It computes lower-body joint targets accounting for and compensating upper-body center-of-mass shifts, while maintaining dynamic balance, practically encapsulating low-level stability outside the VLA learning loop.
+The system will not consist of separate walking and manipulation modes that abruptly switch back and forth; instead, a single VLA policy paired with the controller generates coherent action chunks across both movement and manipulation.
+
+All training uses LeRobot datasets on Hugging Face and the TU Wien GPU cluster. GR00T N1.7 is the primary candidate backbone, based on its native LeRobot integration and its flow-matching action head. $\pi_{0.5}$ is the alternative and the second backbone for RQ3 if time permits. Fine-tuning is conditioned on RGB observations, proprioception and natural language instructions. The decoupled pipeline will be benchmarked against a monolithic whole-body baseline (e.g., a whole-body \texttt{Isaac-GR00T} configuration), trained on the same demonstrations and evaluated on the identical task suite. Both action interfaces are recorded from the same demonstrations, so that only the action interface differs. The whole-body baseline is evaluated in simulation only, to avoid fall risks on the real robot.
+
+{\color{blue}\textbf{Data Collection and Data-Efficiency Hypotheses:} Building on the NVIDIA Physical AI G1 workflow and LeRobot dataset conventions, demonstrations will be collected through teleoperation for multi-step tasks.
+
+The following tasks are examples extracted from a possible task space which will be constructed for systematic evaluation, bearing the trade-off between generalization and robustness in mind:
+
+\begin{itemize}
+    \item \textbf{Stationary Tabletop Pick-and-Place:} Grasping an object and relocating it within the immediate workspace without base locomotion ($v_x = v_y = \omega_z = 0$). Serves as the shared primitive for co-training experiments.
+    \item \textbf{Approach and Grasp:} Navigating toward a target object across varying initial distances and headings, aligning the torso, and executing a stable grasp.
+    \item \textbf{Mobile Pick-and-Transport:} Picking an object from a source surface, turning or walking to a secondary receptacle, and placing it accurately.
+    \item \textbf{Full Locomanipulation:} Approaching a low shelf or table, crouching or leaning to reach, extracting an object, and returning to an upright stance.
+\end{itemize}
+
+The core goal being a data-efficient workflow, various structured data-mixing strategies will be tested under a fixed mobile-demonstration budget (e.g., 25, 50 and 100 mobile episodes):
+
+\begin{itemize}
+    \item \textbf{Stationary-Mobile Co-Training:} Mixing abundant fixed-base tabletop demonstrations with scarce mobile locomanipulation episodes across varying sampling ratios (e.g., $90:10$, $70:30$, $50:50$) to transfer fine-grained manipulation skills while learning navigation transitions from minimal mobile data. Mobile-only training serves as the reference.
+    
+    \item \textbf{Trajectory Segmentation:} Splitting multi-stage episodes into reusable primitives (approach, grasp, transport, place) to increase coverage and enable recombination without additional teleoperation.
+
+    \item \textbf{Perturbation Augmentation:} Introducing controlled initial-pose offsets and proprioceptive state perturbations during training, inspired by corrective imitation learning \cite{DBLP:conf/corl/LaskeyLFDG17}, to improve closed-loop recovery from minor alignment errors.
+    
+    \item \textbf{(Optional) Further Extensions:} Time-reversed trajectories where physically valid, and auxiliary sub-goal losses at critical checkpoints (such as pre-grasp alignment) to reduce compounding drift over long horizons.
+\end{itemize}}
+
+\textbf{Simulation and Hardware Evaluation:} The project is developed across simulation (Isaac Sim / Isaac Lab and MuJoCo) and the real Unitree G1 robot. Simulation carries the main experimental load: controlled ablation studies on data-mix ratios and failure modes, as well as safety checks before real-world deployment. Real-robot time is shared and limited, so the physical G1 in the Autonomous Systems Lab is used for a smaller validation: the best-performing pipeline configuration and the main reference are tested in end-to-end language-prompted locomanipulation demonstrations, with real demonstrations used for fine-tuning where sim-only policies do not transfer. Where possible, results are anchored to a public simulated G1 benchmark. Evaluation metrics include end-to-end task success rate, sub-goal completion (approach, grasp, transport, place), recovery from minor pose/goal shifts, and success as a function of the number of mobile teleoperation demonstrations (learning curves). Simulation results are reported over multiple seeds and at least 50 episodes per condition, real-robot results over a smaller number of trials with confidence intervals.
+
+\subsection*{Work Plan} 
+The following overview is indicative only. It tries to account for eventual issues arising along the way, especially concerning resource availability (teleoperation device, robot time, cluster access), testing possibilities and new model releases which are influenced by external factors.
+
+\textbf{Month 1 -- Foundations and Setup}:
+\begin{itemize}[itemsep=2pt, topsep=2pt, parsep=0pt]
+    \item SOTA research wrapped up and organized.
+    \item Thesis Proposal/Exposé (this document) presented and agreed on.
+    \item Lower-body controller's command interface, control rate and hand model confirmed.
+    \item NVIDIA G1 Physical AI / LeRobot setup running in simulation \cite{e2e-physical-ai-tut}.
+    \item Lower-body controller running in simulation (walking via base commands, upper body held or scripted).
+    \item Cluster access working; small fine-tuning smoke test completed on a public LeRobot dataset.
+\end{itemize}
+
+\textbf{Month 2 -- Pipeline and First Data}:
+\begin{itemize}[itemsep=2pt, topsep=2pt, parsep=0pt]
+    \item Demonstration recording working in simulation .
+    \item First valid LeRobot dataset recorded, containing both action interfaces (hierarchical commands and whole-body joint targets).
+    \item Hierarchical pipeline running closed-loop in simulation: policy output $\rightarrow$ lower-body controller $\rightarrow$ robot.
+    \item First (small) fine-tuned policy run in simulation, e.g. "walk 1\,m and wave".
+    \item Logging for controller stress testing set up (falls, command tracking error, failure attribution).
+    \item \textbf{Gate 1:} dataset recording and controller-in-the-loop both work.
+\end{itemize}
+
+\textbf{Month 3 -- Task Suite and Baselines}:
+\begin{itemize}[itemsep=2pt, topsep=2pt, parsep=0pt]
+    \item Task suite fixed (no more than 3 tasks) with success criteria, number of episodes and seeds defined.
+    \item Stationary and mobile demonstrations recorded, with the largest mobile budget recorded once so that smaller budgets (e.g., 25, 50, 100) are nested subsets.
+    \item Evaluation scripts automated (success rate, sub-goal completion, falls) and tested.
+    \item Hierarchical policy trained on the full dataset and evaluated in simulation (first success rates).
+    \item Whole-body baseline (GR00T) trained and evaluated in simulation on the same demonstrations.
+    \item First real-robot tests: lower-body controller running on the physical G1 under supervision, followed by the trivial pipeline.
+    \item \textbf{Gate 2:} the full pipeline reaches non-trivial success on at least one task in simulation. If not, reduce to this single task and shrink the ablation grid.
+\end{itemize}
+
+\textbf{Month 4 -- Data-Engineering Ablations}:
+\begin{itemize}[itemsep=2pt, topsep=2pt, parsep=0pt]
+    \item Co-training ratio ablation completed (mobile-only vs. $90:10$, $70:30$, $50:50$) on the main task.
+    \item Demonstration-budget study completed (learning curves over mobile demonstrations).
+    \item Trajectory segmentation and perturbation augmentation evaluated at one fixed budget.
+    \item Results logged and reproducible (configs, seeds, checkpoints backed up on the cluster).
+    \item Top-performing configuration selected for real-robot validation.
+    \item Methodology chapter drafted alongside the experiments.
+    \item Headline result for a potential paper identified and a one-page paper outline drafted (claim, key figures, baselines).
+\end{itemize}
+
+\textbf{Month 5 -- Real-Robot Validation and Wrap-Up}:
+\begin{itemize}[itemsep=2pt, topsep=2pt, parsep=0pt]
+    \item Real-robot sessions booked ahead of time; safety setup (harness, workspace) checked.
+    \item Small real-world dataset recorded where needed for fine-tuning or transfer.
+    \item Best configuration deployed on the physical G1 and evaluated over a fixed number of trials, reported with confidence intervals.
+    \item Sim-to-real gap and failure modes analyzed, including the share of failures attributable to the lower-body controller.
+    \item \textit{(optional)} Backbone comparison (RQ3) and additional real-world tasks.
+    \item Results and experiments chapters drafted; figures and tables finalized.
+    \item Key paper figures and tables derived from the thesis results (learning curves, ablation tables, real-robot results).
+    \item Target venue and submission deadline agreed.
+    \item \textbf{Experiment freeze} at the end of the month: no new experiments afterwards.
+\end{itemize}
+
+\textbf{Month 6 -- Writing and Defense}:
+\begin{itemize}[itemsep=2pt, topsep=2pt, parsep=0pt]
+    \item Full thesis draft complete and handed to the advisor for feedback.
+    \item Feedback incorporated; thesis text submitted.    
+    \item Paper skeleton (introduction, method, experiments) reused from the thesis chapters.
+    \item Final demonstration (video and live demo, if feasible) prepared.
+    \item Defense presentation prepared and rehearsed.
+    \item About three weeks of the month are kept as buffer for delays and revisions.
+\end{itemize}
+
+\textbf{After the thesis}:
+\begin{itemize}[itemsep=2pt, topsep=2pt, parsep=0pt]
+    \item Additional real-robot experiments or a second backbone.
+    \item Paper drafted and submitted to the target venue.
+\end{itemize}
+
+\textbf{Throughout}: weekly advisor meetings, a detailed experiment notebook, and regular backups of datasets and checkpoints.
+
+
+% \bibliography{references}
+\printbibliography
+
+
+\end{document}
